@@ -3,6 +3,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "./lib/firebase";
 import { useAuth } from "./contexts/AuthContext";
 import AuthScreen from "./components/AuthScreen";
+import MemoryPanel from "./components/MemoryPanel";
 
 import {
   Bell,
@@ -14,7 +15,6 @@ import {
   LogOut,
   MessageCircle,
   NotebookPen,
-  Plus,
   ShieldCheck,
   Smile,
   Sparkles,
@@ -156,15 +156,6 @@ function App() {
                 together.
               </p>
             </div>
-
-            <button
-              type="button"
-              disabled
-              title="Memory creation is coming soon"
-              className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-memora-green px-4 py-3 text-sm font-semibold text-white opacity-70 shadow-sm"
-            >
-              <Plus size={17} /> Add a memory
-            </button>
           </section>
 
           <section className="grid gap-4 md:grid-cols-2">
@@ -195,28 +186,8 @@ function App() {
               </div>
             </article>
 
-            <article className="rounded-3xl bg-white p-6 shadow-soft">
-              <div className="mb-5 flex items-center justify-between">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f7eee4] text-[#9b7043]">
-                  <NotebookPen size={21} />
-                </div>
-
-                <span className="rounded-full bg-memora-canvas px-3 py-1 text-xs text-memora-muted">
-                  Preview
-                </span>
-              </div>
-
-              <h2 className="text-lg font-semibold">Memory corner</h2>
-
-              <p className="mt-1 text-sm text-memora-muted">
-                Keep the little details you want to remember.
-              </p>
-
-              <div className="mt-5 rounded-2xl border border-dashed border-memora-line p-4 text-sm text-memora-muted">
-                Your personal notes will live here. They are not being stored
-                yet.
-              </div>
-            </article>
+            {/* Functional memory component */}
+            <MemoryPanel />
 
             <article className="rounded-3xl bg-white p-6 shadow-soft">
               <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f8e9e9] text-[#a45e62]">
@@ -278,9 +249,9 @@ function App() {
                 </p>
 
                 <p className="mt-1 text-xs leading-5 text-memora-muted">
-                  Your Firebase account authentication is connected. Personal
-                  memories, reminders, AI chat, mood tracking, and notifications
-                  are still under development.
+                  Your Firebase account authentication is connected. Memory
+                  saving is now being integrated. Reminders, AI chat, mood
+                  tracking, and notifications are still under development.
                 </p>
               </div>
             </div>

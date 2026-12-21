@@ -5,6 +5,13 @@
 *.pem
 *.key
 
+# Firebase and Google service-account credentials
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+credentials/
+secrets/
+
 # Python
 __pycache__/
 *.py[cod]
