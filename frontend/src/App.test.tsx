@@ -77,27 +77,91 @@ describe("Memora dashboard", () => {
     expect(screen.getByText("MVP in progress")).toBeInTheDocument();
   });
 
-  it("shows the dashboard areas and AI companion interface", async () => {
+  it("shows dashboard summaries instead of full management panels", async () => {
     renderApp();
 
     expect(
-      await screen.findByRole("heading", { name: "Your reminders" }),
+      await screen.findByRole("heading", {
+        name: "Upcoming reminders",
+      }),
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole("heading", { name: "Memory corner" }),
+      screen.getByRole("heading", {
+        name: "Recently saved memories",
+      }),
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole("heading", { name: "How are you feeling?" }),
+      screen.getByText("Your reminders"),
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole("heading", { name: "Memora companion" }),
+      screen.getByText("Your memories"),
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole("button", { name: "Add reminder" }),
+      screen.getByText("You have no pending reminders. Enjoy your day!"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Your saved memories will appear here."),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole("button", { name: "Add reminder" }),
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole("button", { name: "Save memory" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("provides shortcuts to the dedicated feature pages", async () => {
+    renderApp();
+
+    await screen.findByRole("heading", {
+      name: "Upcoming reminders",
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "View reminders" }),
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Your reminders",
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Overview" }),
+    );
+
+    await screen.findByRole("heading", {
+      name: "Upcoming reminders",
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "View memories" }),
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Your memories",
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the AI companion interface available on overview", async () => {
+    renderApp();
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Memora companion",
+      }),
     ).toBeInTheDocument();
 
     expect(
@@ -105,7 +169,9 @@ describe("Memora dashboard", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole("textbox", { name: "Message to Memora" }),
+      screen.getByRole("textbox", {
+        name: "Message to Memora",
+      }),
     ).toBeInTheDocument();
   });
 

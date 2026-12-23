@@ -19,6 +19,7 @@ import AuthScreen from "./components/AuthScreen";
 import MemoryPanel from "./components/MemoryPanel";
 import ChatPanel from "./components/ChatPanel";
 import ReminderPanel from "./components/ReminderPanel";
+import DashboardSummary from "./components/DashboardSummary";
 
 type DashboardView = "overview" | "memories" | "reminders";
 
@@ -200,39 +201,30 @@ function App() {
 
           {activeView === "overview" && (
             <>
-              <section className="grid gap-4 md:grid-cols-2">
-                <ReminderPanel />
-                <MemoryPanel />
+              <DashboardSummary
+                onNavigate={(view) => setActiveView(view)}
+              />
 
-                <article className="rounded-3xl bg-white p-6 shadow-soft">
-                  <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f8e9e9] text-[#a45e62]">
+              <section className="mt-6 rounded-3xl bg-white p-6 shadow-soft">
+                <div className="mb-5 flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f8e9e9] text-[#a45e62]">
                     <Heart size={21} />
                   </div>
 
-                  <h2 className="text-lg font-semibold">
-                    How are you feeling?
-                  </h2>
+                  <div>
+                    <h2 className="text-lg font-semibold">
+                      How are you feeling?
+                    </h2>
 
-                  <p className="mt-1 text-sm text-memora-muted">
-                    A small check-in, whenever you feel like it.
-                  </p>
-
-                  <div className="mt-5 flex gap-2">
-                    {["🙂", "😐", "😔"].map((mood) => (
-                      <span
-                        key={mood}
-                        className="grid h-11 w-11 place-items-center rounded-xl border border-memora-line bg-memora-canvas text-xl"
-                        aria-hidden="true"
-                      >
-                        {mood}
-                      </span>
-                    ))}
+                    <p className="mt-1 text-sm text-memora-muted">
+                      A small check-in, whenever you feel like it.
+                    </p>
                   </div>
+                </div>
 
-                  <p className="mt-3 text-xs text-memora-muted">
-                    Mood check-ins are still under development.
-                  </p>
-                </article>
+                <p className="text-sm text-memora-muted">
+                  Mood check-ins are still under development.
+                </p>
               </section>
 
               <section className="mt-6">
