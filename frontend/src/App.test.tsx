@@ -1,5 +1,5 @@
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { AuthProvider } from "./contexts/AuthContext";
@@ -107,5 +107,102 @@ describe("Memora dashboard", () => {
     expect(
       screen.getByRole("textbox", { name: "Message to Memora" }),
     ).toBeInTheDocument();
+  });
+
+  it("navigates from overview to memories and reminders", async () => {
+    renderApp();
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Good day, welcome back.",
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "My memories" }),
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Your memories",
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("heading", { name: "Memory corner" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reminders" }),
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Your reminders",
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", { name: "Add reminder" }),
+    ).toBeInTheDocument();
+  });
+
+  it("returns to overview when the logo is clicked", async () => {
+    renderApp();
+
+    await screen.findByRole("heading", {
+      name: "Good day, welcome back.",
+      level: 1,
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "My memories" }),
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Your memories",
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("link", { name: "Memora home" }),
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Good day, welcome back.",
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("updates the active navigation item when switching pages", async () => {
+    renderApp();
+
+    await screen.findByRole("heading", {
+      name: "Good day, welcome back.",
+      level: 1,
+    });
+
+    const overviewButton = screen.getByRole("button", {
+      name: "Overview",
+    });
+
+    const memoriesButton = screen.getByRole("button", {
+      name: "My memories",
+    });
+
+    expect(overviewButton).toHaveAttribute("aria-current", "page");
+    expect(memoriesButton).not.toHaveAttribute("aria-current");
+
+    fireEvent.click(memoriesButton);
+
+    expect(memoriesButton).toHaveAttribute("aria-current", "page");
+    expect(overviewButton).not.toHaveAttribute("aria-current");
   });
 });
