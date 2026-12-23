@@ -82,3 +82,136 @@ export function deleteMemory(id: string): Promise<void> {
     },
   );
 }
+
+// -----------------------------------------------------------------------------
+// AI Companion — Conversation API
+// -----------------------------------------------------------------------------
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+export interface ConversationDetail extends Conversation {
+  messages: ChatMessage[];
+}
+
+export interface ChatExchange {
+  user_message: ChatMessage;
+  assistant_message: ChatMessage;
+}
+
+export function getConversations(): Promise<Conversation[]> {
+  return authenticatedRequest<Conversation[]>("/conversations");
+}
+
+export function createConversation(
+  title?: string,
+): Promise<Conversation> {
+  return authenticatedRequest<Conversation>("/conversations", {
+    method: "POST",
+    body: JSON.stringify(title ? { title } : {}),
+  });
+}
+
+export function getConversation(
+  id: string,
+): Promise<ConversationDetail> {
+  return authenticatedRequest<ConversationDetail>(
+    `/conversations/${encodeURIComponent(id)}`,
+  );
+}
+
+export function deleteConversation(id: string): Promise<void> {
+  return authenticatedRequest<void>(
+    `/conversations/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    },
+  );
+}
+
+export function sendChatMessage(
+  conversationId: string,
+  content: string,
+): Promise<ChatExchange> {
+  return authenticatedRequest<ChatExchange>(
+    `/conversations/${encodeURIComponent(conversationId)}/messages`,
+    {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    },
+  );
+}
+
+// -----------------------------------------------------------------------------
+// In-App Reminders API
+// -----------------------------------------------------------------------------
+
+export type ReminderStatus = "pending" | "completed" | "dismissed";
+
+export interface Reminder {
+  id: string;
+  title: string;
+  description: string | null;
+  due_at: string;
+  status: ReminderStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReminderInput {
+  title: string;
+  description?: string | null;
+  due_at: string;
+}
+
+export interface ReminderUpdate {
+  title?: string;
+  description?: string;
+  due_at?: string;
+  status?: ReminderStatus;
+}
+
+export function getReminders(): Promise<Reminder[]> {
+  return authenticatedRequest<Reminder[]>("/api/v1/reminders");
+}
+
+export function createReminder(data: ReminderInput): Promise<Reminder> {
+  return authenticatedRequest<Reminder>("/api/v1/reminders", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function updateReminder(
+  id: string,
+  data: ReminderUpdate,
+): Promise<Reminder> {
+  return authenticatedRequest<Reminder>(
+    `/api/v1/reminders/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    },
+  );
+}
+
+export function deleteReminder(id: string): Promise<void> {
+  return authenticatedRequest<void>(
+    `/api/v1/reminders/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    },
+  );
+}

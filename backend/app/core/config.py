@@ -7,6 +7,14 @@ when the application is created, not at import time.
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+
+# Load backend/.env without overriding explicitly configured environment vars.
+BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+load_dotenv(dotenv_path=BACKEND_ENV_FILE, override=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +28,10 @@ class Settings:
     # Storage configuration
     storage_backend: str = "memory"
     google_application_credentials: str | None = None
+
+    # Gemini configuration
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.5-flash"
 
     cors_origins: tuple[str, ...] = (
         "http://localhost:5173",
@@ -54,6 +66,12 @@ class Settings:
             "GOOGLE_APPLICATION_CREDENTIALS"
         )
 
+        gemini_api_key = os.getenv("GEMINI_API_KEY")
+        gemini_model = os.getenv(
+            "GEMINI_MODEL",
+            "gemini-2.5-flash",
+        ).strip()
+
         cors_origins = tuple(
             origin.strip()
             for origin in os.getenv(
@@ -80,5 +98,11 @@ class Settings:
                 if credentials_path and credentials_path.strip()
                 else None
             ),
+            gemini_api_key=(
+                gemini_api_key.strip()
+                if gemini_api_key and gemini_api_key.strip()
+                else None
+            ),
+            gemini_model=gemini_model,
             cors_origins=cors_origins,
         )

@@ -9,8 +9,12 @@ from app.core.firebase_auth import (
     FirebaseAuthenticationError,
     verify_firebase_token,
 )
+from app.repositories.chat import ConversationRepository
 from app.repositories.memory import MemoryRepository
+from app.repositories.reminder import ReminderRepository
+from app.services.chat import ChatService
 from app.services.memory import MemoryService
+from app.services.reminder import ReminderService
 
 
 def get_memory_repository(request: Request) -> MemoryRepository:
@@ -28,14 +32,28 @@ def get_memory_service(
     return MemoryService(repository)
 
 
+def get_reminder_repository(request: Request) -> ReminderRepository:
+    """Return the reminder repository configured for this application."""
+    return request.app.state.reminder_repository
+
+
+def get_reminder_service(
+    repository: Annotated[
+        ReminderRepository,
+        Depends(get_reminder_repository),
+    ],
+) -> ReminderService:
+    """Build a reminder service using the application repository."""
+    return ReminderService(repository)
+
+
 def get_current_user_id(request: Request) -> str:
     """Resolve the current user from Firebase or explicit dev identity."""
 
     settings = request.app.state.settings
-
     authorization = request.headers.get("Authorization")
 
-    # Firebase authentication is preferred whenever an Authorization
+    # Firebase authentication takes priority whenever an Authorization
     # header is supplied. Never fall back to development identity if
     # that header is malformed or its token is invalid.
     if authorization is not None:
@@ -73,13 +91,7 @@ def get_current_user_id(request: Request) -> str:
     ):
         user_id = request.headers.get("X-Dev-User-ID", "").strip()
 
-        if not user_id:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Authentication is required.",
-            )
-
-        if len(user_id) > 128:
+        if not user_id or len(user_id) > 128:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Authentication is required.",
@@ -91,3 +103,27 @@ def get_current_user_id(request: Request) -> str:
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Authentication is required.",
     )
+
+
+def get_chat_repository(request: Request) -> ConversationRepository:
+    """Return the conversation repository configured for this application."""
+    return request.app.state.chat_repository
+
+
+def get_chat_service(
+    repository: Annotated[
+        ConversationRepository,
+        Depends(get_chat_repository),
+    ],
+    request: Request,
+) -> ChatService:
+    """Build a chat service using the configured repository and Gemini."""
+    gemini = request.app.state.gemini_service
+
+    if gemini is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI companion is currently unavailable.",
+        )
+
+    return ChatService(repository, gemini)

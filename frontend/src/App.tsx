@@ -4,12 +4,13 @@ import { auth } from "./lib/firebase";
 import { useAuth } from "./contexts/AuthContext";
 import AuthScreen from "./components/AuthScreen";
 import MemoryPanel from "./components/MemoryPanel";
+import ChatPanel from "./components/ChatPanel";
+import ReminderPanel from "./components/ReminderPanel";
+
 
 import {
   Bell,
   CalendarCheck,
-  Check,
-  ChevronRight,
   Heart,
   Home,
   LogOut,
@@ -17,7 +18,6 @@ import {
   NotebookPen,
   ShieldCheck,
   Smile,
-  Sparkles,
   Sun,
 } from "lucide-react";
 
@@ -158,37 +158,14 @@ function App() {
             </div>
           </section>
 
+          {/* Dashboard cards */}
           <section className="grid gap-4 md:grid-cols-2">
-            <article className="rounded-3xl bg-white p-6 shadow-soft">
-              <div className="mb-5 flex items-center justify-between">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-memora-pale text-memora-green">
-                  <CalendarCheck size={21} />
-                </div>
-
-                <span className="rounded-full bg-memora-canvas px-3 py-1 text-xs text-memora-muted">
-                  Preview
-                </span>
-              </div>
-
-              <h2 className="text-lg font-semibold">Your reminders</h2>
-
-              <p className="mt-1 text-sm text-memora-muted">
-                Your daily routine will feel easier with gentle reminders.
-              </p>
-
-              <div className="mt-5 rounded-2xl border border-dashed border-memora-line p-4 text-sm text-memora-muted">
-                <span className="mb-2 flex items-center gap-2 font-medium text-memora-ink">
-                  <Check size={16} className="text-memora-green" />
-                  No reminders yet
-                </span>
-
-                Reminder creation will be available in a later milestone.
-              </div>
-            </article>
-
+            {/* Functional reminder component */}
+            <ReminderPanel />
             {/* Functional memory component */}
             <MemoryPanel />
 
+            {/* Mood check-in preview - preserved */}
             <article className="rounded-3xl bg-white p-6 shadow-soft">
               <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#f8e9e9] text-[#a45e62]">
                 <Heart size={21} />
@@ -216,26 +193,14 @@ function App() {
                 Mood check-ins are a planned feature, not active yet.
               </p>
             </article>
-
-            <article className="rounded-3xl bg-memora-ink p-6 text-white shadow-soft">
-              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-[#c7e4d4]">
-                <Sparkles size={21} />
-              </div>
-
-              <h2 className="text-lg font-semibold">Your companion</h2>
-
-              <p className="mt-1 text-sm leading-6 text-white/70">
-                A friendly AI companion is planned to help with everyday
-                conversation and organising thoughts.
-              </p>
-
-              <div className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-[#c7e4d4]">
-                Coming in a later milestone
-                <ChevronRight size={16} />
-              </div>
-            </article>
           </section>
 
+          {/* Functional AI companion */}
+          <section className="mt-6">
+            <ChatPanel />
+          </section>
+
+          {/* Preview information */}
           <section className="mt-6 flex flex-col gap-3 rounded-2xl border border-memora-line bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <MessageCircle
@@ -249,9 +214,9 @@ function App() {
                 </p>
 
                 <p className="mt-1 text-xs leading-5 text-memora-muted">
-                  Your Firebase account authentication is connected. Memory
-                  saving is now being integrated. Reminders, AI chat, mood
-                  tracking, and notifications are still under development.
+                  Your Firebase authentication, memory saving, AI
+                  companion, and in-app reminders are connected.
+                  Mood tracking and notifications are still under development.
                 </p>
               </div>
             </div>
