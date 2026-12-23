@@ -197,7 +197,7 @@ describe("Memora dashboard", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole("heading", { name: "Memory corner" }),
+     screen.getByRole("heading", { name: "My Memory Library" }),
     ).toBeInTheDocument();
 
     fireEvent.click(
