@@ -54,10 +54,14 @@ def verify_firebase_token(
             token,
             app=app,
             check_revoked=True,
+            clock_skew_seconds=5,
         )
 
     except (
-        auth.AuthError,
+        auth.InvalidIdTokenError,
+        auth.ExpiredIdTokenError,
+        auth.RevokedIdTokenError,
+        auth.UserDisabledError,
         ValueError,
     ) as exc:
         raise FirebaseAuthenticationError(

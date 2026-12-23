@@ -415,3 +415,74 @@ def test_message_cleanup_failure_can_be_retried(repo):
     ]
 
     assert repo.delete("user_a", "chat_1") is False
+
+def test_user_cannot_get_another_users_conversation(repo):
+    response = successful_response(404)
+    repo.session.get.return_value = response
+
+    result = repo.get_for_user("user_b", "chat_1")
+
+    assert result is None
+    url = repo.session.get.call_args.args[0]
+    assert "/users/user_b/conversations/chat_1" in url
+    assert "/users/user_a/" not in url
+
+
+
+def test_user_cannot_read_another_users_messages(repo):
+    repo.get_for_user = Mock(return_value=None)
+
+    result = repo.list_messages("user_b", "chat_1")
+
+    assert result == []
+    repo.session.get.assert_not_called()
+
+
+
+def test_user_cannot_add_message_to_another_users_conversation(repo):
+    repo.get_for_user = Mock(return_value=None)
+
+    result = repo.add_message(
+        "user_b",
+        "chat_1",
+        "user",
+        "Unauthorized message",
+    )
+
+    assert result is None
+    repo.session.post.assert_not_called()
+
+
+
+def test_user_cannot_delete_another_users_conversation(repo):
+    missing_parent = successful_response(404)
+
+    empty_messages = successful_response()
+    empty_messages.json.return_value = {"documents": []}
+
+    repo.session.get.side_effect = [
+        missing_parent,
+        empty_messages,
+    ]
+
+    result = repo.delete("user_b", "chat_1")
+
+    assert result is False
+
+    requested_urls = [
+        call.args[0]
+        for call in repo.session.get.call_args_list
+    ]
+
+    assert any(
+        "/users/user_b/conversations/chat_1" in url
+        for url in requested_urls
+    )
+
+    assert all(
+        "/users/user_a/" not in url
+        for url in requested_urls
+    )
+
+    repo.session.delete.assert_not_called()
+    repo.session.post.assert_not_called()

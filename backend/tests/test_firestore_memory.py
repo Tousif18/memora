@@ -204,3 +204,43 @@ def test_delete_fails_if_update_time_is_missing(repo):
         repo.delete("user_a", "memory_1")
 
     repo.session.delete.assert_not_called()
+
+def test_user_cannot_get_another_users_memory(repo):
+    response = Mock()
+    response.status_code = 404
+    repo.session.get.return_value = response
+
+    memory = repo.get_for_user("user_b", "memory_1")
+
+    assert memory is None
+    request_url = repo.session.get.call_args.args[0]
+    assert "/users/user_b/memories/memory_1" in request_url
+    assert "/users/user_a/" not in request_url
+
+
+
+def test_user_cannot_update_another_users_memory(repo):
+    response = Mock()
+    response.status_code = 404
+    repo.session.get.return_value = response
+
+    memory = repo.update(
+        "user_b",
+        "memory_1",
+        MemoryUpdate(title="Unauthorized change"),
+    )
+
+    assert memory is None
+    repo.session.patch.assert_not_called()
+
+
+
+def test_user_cannot_delete_another_users_memory(repo):
+    response = Mock()
+    response.status_code = 404
+    repo.session.get.return_value = response
+
+    deleted = repo.delete("user_b", "memory_1")
+
+    assert deleted is False
+    repo.session.delete.assert_not_called()
