@@ -32,6 +32,7 @@ class Settings:
     # Gemini configuration
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.5-flash"
+    gemini_timeout_ms: int = 30_000
 
     cors_origins: tuple[str, ...] = (
         "http://localhost:5173",
@@ -72,6 +73,23 @@ class Settings:
             "gemini-2.5-flash",
         ).strip()
 
+        gemini_timeout_raw = os.getenv(
+            "GEMINI_TIMEOUT_MS",
+            "30000",
+        ).strip()
+
+        try:
+            gemini_timeout_ms = int(gemini_timeout_raw)
+        except ValueError as exc:
+            raise ValueError(
+                "GEMINI_TIMEOUT_MS must be a positive integer."
+            ) from exc
+
+        if gemini_timeout_ms <= 0:
+            raise ValueError(
+                "GEMINI_TIMEOUT_MS must be a positive integer."
+            )
+
         cors_origins = tuple(
             origin.strip()
             for origin in os.getenv(
@@ -104,5 +122,6 @@ class Settings:
                 else None
             ),
             gemini_model=gemini_model,
+            gemini_timeout_ms=gemini_timeout_ms,
             cors_origins=cors_origins,
         )

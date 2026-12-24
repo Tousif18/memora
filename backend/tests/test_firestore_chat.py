@@ -51,15 +51,25 @@ def conversation_document(update_time="2026-12-23T10:00:00Z"):
     }
 
 
-def message_document(message_id="message_1"):
+def message_document(
+    message_id="message_1",
+    role="assistant",
+    content="Hello there!",
+):
     return {
         "name": (
             "projects/test-project/databases/(default)/documents/"
             "users/user_a/conversations/chat_1/messages/"
             f"{message_id}"
-        )
+        ),
+        "fields": {
+            "role": {"stringValue": role},
+            "content": {"stringValue": content},
+            "created_at": {
+                "timestampValue": "2026-12-23T10:00:00Z"
+            },
+        },
     }
-
 
 def successful_response(status_code=200):
     response = Mock()
@@ -486,3 +496,187 @@ def test_user_cannot_delete_another_users_conversation(repo):
 
     repo.session.delete.assert_not_called()
     repo.session.post.assert_not_called()
+
+def test_add_message_uses_supplied_message_id(repo):
+    from types import SimpleNamespace
+
+    repo.get_for_user = Mock(return_value=SimpleNamespace())
+    repo.session.post.return_value = successful_response()
+
+    message = repo.add_message(
+        "user_a",
+        "chat_1",
+        "assistant",
+        "Hello there!",
+        message_id="stable-message-id",
+    )
+
+    assert message is not None
+    assert message.id == "stable-message-id"
+
+    writes = repo.session.post.call_args.kwargs["json"]["writes"]
+    assert writes[0]["update"]["name"].endswith(
+        "/messages/stable-message-id"
+    )
+
+
+def test_add_message_recovers_after_uncertain_commit(repo):
+    from types import SimpleNamespace
+    import requests
+
+    repo.get_for_user = Mock(return_value=SimpleNamespace())
+
+    failed_commit = Mock()
+    failed_commit.raise_for_status.side_effect = requests.Timeout(
+        "Commit response timed out"
+    )
+
+    recovered_document = successful_response()
+    recovered_document.json.return_value = message_document(
+        message_id="stable-message-id",
+        role="assistant",
+        content="Hello there!",
+    )
+
+    repo.session.post.return_value = failed_commit
+    repo.session.get.return_value = recovered_document
+
+    message = repo.add_message(
+        "user_a",
+        "chat_1",
+        "assistant",
+        "Hello there!",
+        message_id="stable-message-id",
+    )
+
+    assert message is not None
+    assert message.id == "stable-message-id"
+    assert message.content == "Hello there!"
+
+    repo.session.post.assert_called_once()
+    repo.session.get.assert_called_once()
+
+    lookup_url = repo.session.get.call_args.args[0]
+    assert lookup_url.endswith("/messages/stable-message-id")
+
+
+def test_add_message_rethrows_commit_error_when_message_not_found(repo):
+    from types import SimpleNamespace
+    import requests
+
+    repo.get_for_user = Mock(return_value=SimpleNamespace())
+
+    failed_commit = Mock()
+    failed_commit.raise_for_status.side_effect = requests.Timeout(
+        "Commit response timed out"
+    )
+
+    missing_message = successful_response(404)
+
+    repo.session.post.return_value = failed_commit
+    repo.session.get.return_value = missing_message
+
+    with pytest.raises(requests.Timeout, match="Commit response timed out"):
+        repo.add_message(
+            "user_a",
+            "chat_1",
+            "assistant",
+            "Hello there!",
+            message_id="stable-message-id",
+        )
+
+
+def test_add_message_rejects_existing_id_with_different_content(repo):
+    from types import SimpleNamespace
+    import requests
+
+    repo.get_for_user = Mock(return_value=SimpleNamespace())
+
+    failed_commit = Mock()
+    failed_commit.raise_for_status.side_effect = requests.HTTPError(
+        "Message already exists"
+    )
+
+    existing_document = successful_response()
+    existing_document.json.return_value = message_document(
+        message_id="stable-message-id",
+        role="assistant",
+        content="Different response",
+    )
+
+    repo.session.post.return_value = failed_commit
+    repo.session.get.return_value = existing_document
+
+    with pytest.raises(
+        RuntimeError,
+        match="Message ID already exists with different content",
+    ):
+        repo.add_message(
+            "user_a",
+            "chat_1",
+            "assistant",
+            "Hello there!",
+            message_id="stable-message-id",
+        )
+def test_add_message_recovers_when_post_raises_connection_error(repo):
+    import requests
+
+    repo.session.post.side_effect = requests.ConnectionError(
+        "Connection lost after sending request"
+    )
+
+    conversation_document = {
+        "name": (
+            "projects/test-project/databases/(default)/documents/"
+            "users/user_a/conversations/chat_1"
+        ),
+        "fields": {
+            "title": {"stringValue": "Test conversation"},
+            "created_at": {
+                "timestampValue": "2026-12-24T08:00:00Z"
+            },
+            "updated_at": {
+                "timestampValue": "2026-12-24T08:00:00Z"
+            },
+            "message_count": {"integerValue": "1"},
+        },
+    }
+
+    existing_document = message_document()
+    existing_document["name"] = (
+        repo._messages_url("user_a", "chat_1")
+        + "/stable-message-123"
+    )
+    existing_document["fields"] = {
+        "role": {"stringValue": "assistant"},
+        "content": {"stringValue": "Hello!"},
+        "created_at": {
+            "timestampValue": "2026-12-24T08:00:00Z"
+        },
+    }
+
+    conversation_response = successful_response()
+    conversation_response.json.return_value = conversation_document
+
+    message_response = successful_response()
+    message_response.json.return_value = existing_document
+
+    repo.session.get.side_effect = [
+        conversation_response,
+        message_response,
+    ]
+
+    result = repo.add_message(
+        "user_a",
+        "chat_1",
+        "assistant",
+        "Hello!",
+        message_id="stable-message-123",
+    )
+
+    assert result.id == "stable-message-123"
+    assert result.role == "assistant"
+    assert result.content == "Hello!"
+
+    repo.session.post.assert_called_once()
+    assert repo.session.get.call_count == 2

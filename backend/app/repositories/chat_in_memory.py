@@ -111,6 +111,7 @@ class InMemoryChatRepository(ConversationRepository):
         conversation_id: str,
         role: str,
         content: str,
+        message_id: str | None = None,
     ) -> StoredChatMessage | None:
         conversation = self.get_for_user(
             user_id,
@@ -123,14 +124,29 @@ class InMemoryChatRepository(ConversationRepository):
         if role not in {"user", "assistant"}:
             raise ValueError("Invalid conversation message role.")
 
+        messages = self._messages[conversation_id]
+
+        if message_id is not None:
+            for existing_message in messages:
+                if existing_message.id == message_id:
+                    if (
+                        existing_message.role != role
+                        or existing_message.content != content
+                    ):
+                        raise ValueError(
+                            "Message ID already exists with different content."
+                        )
+
+                    return existing_message
+
         message = StoredChatMessage(
-            id=str(uuid4()),
+            id=message_id or str(uuid4()),
             role=role,
             content=content,
             created_at=datetime.now(UTC),
         )
 
-        self._messages[conversation_id].append(message)
+        messages.append(message)
 
         conversation.message_count += 1
         conversation.updated_at = message.created_at

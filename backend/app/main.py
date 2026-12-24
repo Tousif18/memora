@@ -85,6 +85,7 @@ def create_app(
         gemini_service = GeminiService(
             api_key=app_settings.gemini_api_key,
             model=app_settings.gemini_model,
+            timeout_ms=app_settings.gemini_timeout_ms,
         )
 
     application.state.settings = app_settings

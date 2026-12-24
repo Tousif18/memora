@@ -5,6 +5,7 @@ import asyncio
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+import httpx
 
 from app.services.gemini import (
     GeminiResponseError,
@@ -168,3 +169,120 @@ def test_generate_reply_does_not_use_fallback_when_primary_succeeds():
 
     call = service.client.aio.models.generate_content.await_args
     assert call.kwargs["model"] == "gemini-2.5-flash"
+def test_service_configures_http_timeout():
+    with patch("app.services.gemini.genai.Client") as mock_client:
+        service = GeminiService(
+            api_key="test-key",
+            model="gemini-2.5-flash",
+            timeout_ms=30000,
+        )
+
+    assert service.timeout_ms == 30000
+
+    http_options = mock_client.call_args.kwargs["http_options"]
+    assert http_options.timeout == 30000
+
+
+def test_service_rejects_invalid_timeout():
+    with pytest.raises(ValueError, match="positive integer"):
+        GeminiService(
+            api_key="test-key",
+            model="gemini-2.5-flash",
+            timeout_ms=0,
+        )
+
+
+def test_generate_reply_rejects_missing_response_text():
+    service = create_test_service()
+    service.client.aio.models.generate_content = AsyncMock(
+        return_value=Mock(spec=[])
+    )
+
+    with pytest.raises(
+        GeminiResponseError,
+        match="empty response",
+    ):
+        asyncio.run(
+            service.generate_reply(
+                message=[],
+                system_instruction="Be helpful.",
+            )
+        )
+
+    service.client.aio.models.generate_content.assert_awaited_once()
+
+
+def test_generate_reply_rejects_non_string_response_text():
+    service = create_test_service()
+    service.client.aio.models.generate_content = AsyncMock(
+        return_value=Mock(text=123)
+    )
+
+    with pytest.raises(
+        GeminiResponseError,
+        match="empty response",
+    ):
+        asyncio.run(
+            service.generate_reply(
+                message=[],
+                system_instruction="Be helpful.",
+            )
+        )
+@pytest.mark.parametrize(
+    "timeout_error",
+    [
+        httpx.TimeoutException("Request timed out"),
+        TimeoutError("Operation timed out"),
+    ],
+)
+def test_generate_reply_retries_timeout_errors(timeout_error):
+    service = create_test_service()
+
+    service.client.aio.models.generate_content = AsyncMock(
+        side_effect=[
+            timeout_error,
+            Mock(text="Recovered response"),
+        ]
+    )
+
+    with patch("app.services.gemini.asyncio.sleep", new_callable=AsyncMock):
+        result = asyncio.run(
+            service.generate_reply(
+                message=[],
+                system_instruction="Be helpful.",
+            )
+        )
+
+    assert result == "Recovered response"
+    assert service.client.aio.models.generate_content.await_count == 2
+
+
+def test_generate_reply_uses_fallback_after_timeout_retries():
+    service = create_test_service()
+
+    service.client.aio.models.generate_content = AsyncMock(
+        side_effect=[
+            httpx.TimeoutException("Timed out"),
+            httpx.TimeoutException("Timed out"),
+            httpx.TimeoutException("Timed out"),
+            Mock(text="Fallback response"),
+        ]
+    )
+
+    with patch("app.services.gemini.asyncio.sleep", new_callable=AsyncMock):
+        result = asyncio.run(
+            service.generate_reply(
+                message=[],
+                system_instruction="Be helpful.",
+            )
+        )
+
+    assert result == "Fallback response"
+
+    calls = service.client.aio.models.generate_content.await_args_list
+
+    assert len(calls) == 4
+    assert calls[0].kwargs["model"] == service.model
+    assert calls[1].kwargs["model"] == service.model
+    assert calls[2].kwargs["model"] == service.model
+    assert calls[3].kwargs["model"] == service.fallback_model

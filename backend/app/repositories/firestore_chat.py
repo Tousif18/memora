@@ -254,6 +254,7 @@ class FirestoreChatRepository(ConversationRepository):
         conversation_id: str,
         role: str,
         content: str,
+        message_id: str | None = None,
     ) -> StoredChatMessage | None:
         """Atomically save a message and update conversation metadata."""
 
@@ -268,7 +269,7 @@ class FirestoreChatRepository(ConversationRepository):
         now = datetime.now(UTC)
 
         message = StoredChatMessage(
-            id=str(uuid4()),
+            id=message_id or str(uuid4()),
             role=role,
             content=content,
             created_at=now,
@@ -283,51 +284,88 @@ class FirestoreChatRepository(ConversationRepository):
             f"{conversation_document_name}/messages/{message.id}"
         )
 
+        message_url = (
+            f"{self._messages_url(user_id, conversation_id)}/{message.id}"
+        )
+
         commit_url = (
             "https://firestore.googleapis.com/v1/"
             f"projects/{self.project_id}/databases/(default)/documents:commit"
         )
 
-        response = self.session.post(
-            commit_url,
-            headers=self._headers(),
-            json={
-                "writes": [
-                    {
-                        "update": {
-                            "name": message_document_name,
-                            "fields": {
-                                "role": {"stringValue": role},
-                                "content": {"stringValue": content},
-                                "created_at": self._encode_datetime(now),
+        try:
+            response = self.session.post(
+                commit_url,
+                headers=self._headers(),
+                json={
+                    "writes": [
+                        {
+                            "update": {
+                                "name": message_document_name,
+                                "fields": {
+                                    "role": {"stringValue": role},
+                                    "content": {"stringValue": content},
+                                    "created_at": self._encode_datetime(now),
+                                },
                             },
+                            "currentDocument": {"exists": False},
                         },
-                        "currentDocument": {"exists": False},
-                    },
-                    {
-                        "update": {
-                            "name": conversation_document_name,
-                            "fields": {
-                                "updated_at": self._encode_datetime(now),
+                        {
+                            "update": {
+                                "name": conversation_document_name,
+                                "fields": {
+                                    "updated_at": self._encode_datetime(now),
+                                },
                             },
+                            "updateMask": {
+                                "fieldPaths": ["updated_at"],
+                            },
+                            "updateTransforms": [
+                                {
+                                    "fieldPath": "message_count",
+                                    "increment": {"integerValue": "1"},
+                                }
+                            ],
+                            "currentDocument": {"exists": True},
                         },
-                        "updateMask": {
-                            "fieldPaths": ["updated_at"],
-                        },
-                        "updateTransforms": [
-                            {
-                                "fieldPath": "message_count",
-                                "increment": {"integerValue": "1"},
-                            }
-                        ],
-                        "currentDocument": {"exists": True},
-                    },
-                ]
-            },
-            timeout=self.timeout,
-        )
+                    ]
+                },
+                timeout=self.timeout,
+            )
 
-        response.raise_for_status()
+            response.raise_for_status()
+
+        except requests.RequestException as commit_error:
+            # The commit may have succeeded even if its response was lost.
+            # Check the stable message ID before reporting a failure.
+            try:
+                lookup_response = self.session.get(
+                    message_url,
+                    headers=self._headers(),
+                    timeout=self.timeout,
+                )
+
+                if lookup_response.status_code == 404:
+                    raise commit_error
+
+                lookup_response.raise_for_status()
+
+                existing_message = self._decode_message(
+                    lookup_response.json()
+                )
+
+            except requests.RequestException:
+                raise commit_error
+
+            if (
+                existing_message.role == role
+                and existing_message.content == content
+            ):
+                return existing_message
+
+            raise RuntimeError(
+                "Message ID already exists with different content."
+            ) from commit_error
 
         return message
 

@@ -3,6 +3,7 @@
 
 import asyncio
 import logging
+import httpx
 
 from google import genai
 from google.genai import types
@@ -16,6 +17,7 @@ MAX_ATTEMPTS = 3
 INITIAL_RETRY_DELAY_SECONDS = 1
 
 DEFAULT_FALLBACK_MODEL = "gemini-3.8-flash"
+DEFAULT_TIMEOUT_MS = 30_000
 
 
 class GeminiResponseError(Exception):
@@ -30,6 +32,7 @@ class GeminiService:
         api_key: str,
         model: str,
         fallback_model: str | None = DEFAULT_FALLBACK_MODEL,
+        timeout_ms: int = DEFAULT_TIMEOUT_MS,
     ) -> None:
         if not api_key.strip():
             raise ValueError("Gemini API key is required.")
@@ -40,21 +43,36 @@ class GeminiService:
         if fallback_model and not fallback_model.strip():
             raise ValueError("Fallback model cannot be blank.")
 
+        if isinstance(timeout_ms, bool) or not isinstance(timeout_ms, int):
+            raise ValueError("Gemini timeout must be a positive integer.")
+
+        if timeout_ms <= 0:
+            raise ValueError("Gemini timeout must be a positive integer.")
+
         self.model = model.strip()
         self.fallback_model = (
             fallback_model.strip()
             if fallback_model
             else None
         )
+        self.timeout_ms = timeout_ms
 
         if self.fallback_model == self.model:
             self.fallback_model = None
 
-        self.client = genai.Client(api_key=api_key)
+        self.client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=self.timeout_ms,
+            ),
+        )
 
     @staticmethod
     def _is_retryable_error(exc: Exception) -> bool:
-        """Identify temporary provider failures."""
+        """Identify temporary provider and transport failures."""
+
+        if isinstance(exc, (httpx.TimeoutException, TimeoutError)):
+            return True
 
         status_code = getattr(
             exc,
@@ -70,7 +88,7 @@ class GeminiService:
     async def _generate_with_retries(
         self,
         model: str,
-        message: str,
+        message: list[types.Content],
         system_instruction: str,
     ) -> str:
         """Generate using one model with bounded retries."""
@@ -87,11 +105,11 @@ class GeminiService:
                     ),
                 )
 
-                reply = response.text
+                reply = getattr(response, "text", None)
 
-                if not reply or not reply.strip():
+                if not isinstance(reply, str) or not reply.strip():
                     raise GeminiResponseError(
-                        "Gemini returned an empty response."
+                        "Gemini returned an empty response or invalid response type."
                     )
 
                 return reply.strip()
@@ -129,7 +147,7 @@ class GeminiService:
 
     async def generate_reply(
         self,
-        message: str,
+        message: list[types.Content],
         system_instruction: str,
     ) -> str:
         """Generate a response, switching models after temporary failures."""

@@ -68,8 +68,9 @@ class ConversationRepository(ABC):
         conversation_id: str,
         role: str,
         content: str,
+        message_id: str | None = None,
     ) -> ChatMessageRecord | None:
-        """Add a message to an owned conversation."""
+        """Add a message with an optional caller-supplied stable ID."""
 
     @abstractmethod
     def delete(

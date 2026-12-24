@@ -238,3 +238,52 @@ def test_gemini_failure_returns_service_unavailable(setup_app):
 
     assert response.status_code == 503
     assert "temporarily unavailable" in response.json()["detail"]
+def test_assistant_persistence_failure_returns_service_unavailable(
+    setup_app,
+):
+    app, repository, gemini = setup_app
+
+    original_add_message = repository.add_message
+
+    def fail_assistant_save(
+        user_id,
+        conversation_id,
+        role,
+        content,
+        message_id=None,
+    ):
+        if role == "assistant":
+            raise RuntimeError("Firestore unavailable")
+
+        return original_add_message(
+            user_id,
+            conversation_id,
+            role,
+            content,
+            message_id=message_id,
+        )
+
+    repository.add_message = fail_assistant_save
+
+    client = TestClient(app)
+
+    created = client.post(
+        "/conversations",
+        headers=auth(),
+        json={"title": "Daily Life"},
+    )
+
+    conversation_id = created.json()["id"]
+
+    response = client.post(
+        f"/conversations/{conversation_id}/messages",
+        headers=auth(),
+        json={"content": "Hello"},
+    )
+
+    assert response.status_code == 503
+
+    assert "response was generated" in response.json()["detail"]
+    assert "could not be saved" in response.json()["detail"]
+
+    gemini.generate_reply.assert_awaited_once()

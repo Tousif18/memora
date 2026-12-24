@@ -18,6 +18,7 @@ from app.schemas.chat import (
 )
 from app.services.chat import (
     ChatGenerationError,
+    ChatPersistenceError,
     ChatService,
     ConversationNotFoundError,
 )
@@ -152,6 +153,15 @@ async def send_message(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=(
                 "The AI companion is temporarily unavailable. "
+                "Your message has been saved; please try again."
+            ),
+        ) from None
+
+    except ChatPersistenceError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "The response was generated but could not be saved. "
                 "Your message has been saved; please try again."
             ),
         ) from None
