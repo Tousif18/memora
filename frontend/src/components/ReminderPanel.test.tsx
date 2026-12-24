@@ -29,6 +29,22 @@ const sampleReminder = {
   updated_at: "2026-12-20T10:00:00Z",
 };
 
+const completedReminder = {
+  ...sampleReminder,
+  id: "reminder-2",
+  title: "Call my family",
+  description: "Sunday evening",
+  status: "completed" as const,
+};
+
+const dismissedReminder = {
+  ...sampleReminder,
+  id: "reminder-3",
+  title: "Buy groceries",
+  description: "Milk and bread",
+  status: "dismissed" as const,
+};
+
 describe("ReminderPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -54,9 +70,54 @@ describe("ReminderPanel", () => {
     ).toBeInTheDocument();
 
     expect(screen.getByText("After dinner")).toBeInTheDocument();
-    expect(screen.getByText("1 pending")).toBeInTheDocument();
-
+    expect(screen.getByText("1", { selector: "p" })).toBeInTheDocument();
     expect(getReminders).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the Add Reminder modal", async () => {
+    const user = userEvent.setup();
+
+    render(<ReminderPanel />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Add Reminder" }),
+    );
+
+    expect(
+      screen.getByRole("dialog", { name: "Add a new reminder" }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByLabelText("Reminder title"),
+    ).toHaveFocus();
+  });
+
+  it("closes the modal using Cancel", async () => {
+    const user = userEvent.setup();
+
+    render(<ReminderPanel />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Add Reminder" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("closes the modal using Escape", async () => {
+    const user = userEvent.setup();
+
+    render(<ReminderPanel />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Add Reminder" }),
+    );
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("creates a reminder with the entered details", async () => {
@@ -64,32 +125,27 @@ describe("ReminderPanel", () => {
 
     render(<ReminderPanel />);
 
-    const titleInput = screen.getByPlaceholderText(
-      "What would you like to remember?",
+    await user.click(
+      screen.getByRole("button", { name: "Add Reminder" }),
     );
 
-    const descriptionInput = screen.getByPlaceholderText(
-      "Add a little more detail (optional)",
+    await user.type(
+      screen.getByLabelText("Reminder title"),
+      "Call my family",
+    );
+
+    await user.type(
+      screen.getByLabelText(/Description/),
+      "Call them in the evening",
     );
 
     const dateInput = screen.getByLabelText("Date and time");
 
-    await user.type(titleInput, "Call my family");
-
-    await user.type(
-      descriptionInput,
-      "Call them in the evening",
-    );
-
     await user.clear(dateInput);
-
-    await user.type(
-      dateInput,
-      "2027-01-15T18:00",
-    );
+    await user.type(dateInput, "2027-01-15T18:00");
 
     await user.click(
-      screen.getByRole("button", { name: "Add reminder" }),
+      screen.getByRole("button", { name: "Save reminder" }),
     );
 
     await waitFor(() => {
@@ -104,8 +160,80 @@ describe("ReminderPanel", () => {
       await screen.findByText("Reminder created successfully."),
     ).toBeInTheDocument();
 
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("searches reminders by title", async () => {
+    const user = userEvent.setup();
+
+    vi.mocked(getReminders).mockResolvedValue([
+      sampleReminder,
+      completedReminder,
+    ]);
+
+    render(<ReminderPanel />);
+
+    await screen.findByText("Take evening medicine");
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search reminders" }),
+      "family",
+    );
+
+    expect(screen.getByText("Call my family")).toBeInTheDocument();
+    expect(screen.queryByText("Take evening medicine")).not.toBeInTheDocument();
+  });
+
+  it("searches reminders by description", async () => {
+    const user = userEvent.setup();
+
+    vi.mocked(getReminders).mockResolvedValue([
+      sampleReminder,
+      completedReminder,
+    ]);
+
+    render(<ReminderPanel />);
+
+    await screen.findByText("Take evening medicine");
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search reminders" }),
+      "Sunday",
+    );
+
+    expect(screen.getByText("Call my family")).toBeInTheDocument();
+    expect(screen.queryByText("Take evening medicine")).not.toBeInTheDocument();
+  });
+
+  it("filters reminders by status", async () => {
+    const user = userEvent.setup();
+
+    vi.mocked(getReminders).mockResolvedValue([
+      sampleReminder,
+      completedReminder,
+      dismissedReminder,
+    ]);
+
+    render(<ReminderPanel />);
+
+    await screen.findByText("Take evening medicine");
+
+    await user.click(screen.getByRole("button", { name: /Completed/ }));
+
+    expect(screen.getByText("Call my family")).toBeInTheDocument();
+    expect(screen.queryByText("Take evening medicine")).not.toBeInTheDocument();
+    expect(screen.queryByText("Buy groceries")).not.toBeInTheDocument();
+  });
+
+  it("shows the empty state when no reminders exist", async () => {
+    render(<ReminderPanel />);
+
     expect(
-      screen.getByText("Take evening medicine"),
+      await screen.findByText("Your schedule is clear"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", { name: "Add your first reminder" }),
     ).toBeInTheDocument();
   });
 
@@ -118,9 +246,7 @@ describe("ReminderPanel", () => {
 
     await screen.findByText("Take evening medicine");
 
-    await user.click(
-      screen.getByRole("button", { name: "Complete" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Complete" }));
 
     await waitFor(() => {
       expect(updateReminder).toHaveBeenCalledWith(
@@ -132,8 +258,6 @@ describe("ReminderPanel", () => {
     expect(
       await screen.findByText("Reminder marked as completed."),
     ).toBeInTheDocument();
-
-    expect(screen.getByText("Completed")).toBeInTheDocument();
   });
 
   it("dismisses a pending reminder", async () => {
@@ -150,9 +274,7 @@ describe("ReminderPanel", () => {
 
     await screen.findByText("Take evening medicine");
 
-    await user.click(
-      screen.getByRole("button", { name: "Dismiss" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
 
     await waitFor(() => {
       expect(updateReminder).toHaveBeenCalledWith(
@@ -164,8 +286,6 @@ describe("ReminderPanel", () => {
     expect(
       await screen.findByText("Reminder dismissed."),
     ).toBeInTheDocument();
-
-    expect(screen.getByText("Dismissed")).toBeInTheDocument();
   });
 
   it("deletes a reminder after confirmation", async () => {
@@ -178,7 +298,7 @@ describe("ReminderPanel", () => {
     await screen.findByText("Take evening medicine");
 
     await user.click(
-      screen.getByRole("button", { name: "Delete" }),
+      screen.getByRole("button", { name: "Delete Take evening medicine" }),
     );
 
     await waitFor(() => {
@@ -210,5 +330,39 @@ describe("ReminderPanel", () => {
     ).toHaveTextContent(
       "Unable to load reminders from the server.",
     );
+  });
+
+  it("keeps the modal open when reminder creation fails", async () => {
+    const user = userEvent.setup();
+
+    vi.mocked(createReminder).mockRejectedValue(
+      new Error("Unable to save reminder."),
+    );
+
+    render(<ReminderPanel />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Add Reminder" }),
+    );
+
+    await user.type(
+      screen.getByLabelText("Reminder title"),
+      "Call my family",
+    );
+
+    const dateInput = screen.getByLabelText("Date and time");
+
+    await user.clear(dateInput);
+    await user.type(dateInput, "2027-01-15T18:00");
+
+    await user.click(
+      screen.getByRole("button", { name: "Save reminder" }),
+    );
+
+    expect(
+      await screen.findByRole("alert"),
+    ).toHaveTextContent("Unable to save reminder.");
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

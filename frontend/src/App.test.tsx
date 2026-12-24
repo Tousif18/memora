@@ -109,7 +109,7 @@ describe("Memora dashboard", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.queryByRole("button", { name: "Add reminder" }),
+      screen.queryByRole("button", { name: "Add Reminder" }),
     ).not.toBeInTheDocument();
 
     expect(
@@ -212,7 +212,7 @@ describe("Memora dashboard", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole("button", { name: "Add reminder" }),
+      screen.getByRole("button", { name: "Add Reminder" }),
     ).toBeInTheDocument();
   });
 
