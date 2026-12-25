@@ -39,6 +39,18 @@ The platform focuses on five core principles:
 
 **Current limitation:** Reminders are managed within the application. External notification delivery is not currently implemented or guaranteed.
 
+## Application Screenshots
+
+The following screenshots show the current Memora interface and its implemented workflows.
+
+| Overview | Personal Memories |
+|---|---|
+| ![Memora overview dashboard](docs/images/overview.webp) | ![Memora personal memory library](docs/images/memories.webp) |
+
+| Reminders | AI Companion |
+|---|---|
+| ![Memora reminder management](docs/images/reminders.webp) | ![Memora AI companion conversation](docs/images/ai-companion.webp) |
+
 ## Technology Stack
 
 ### Frontend
