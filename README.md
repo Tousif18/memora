@@ -1,4 +1,3 @@
-
 # Memora
 
 ### An AI-Powered Daily Companion for Older Adults
@@ -64,9 +63,9 @@ The platform focuses on five core principles:
 ### Infrastructure
 - Firebase Authentication
 - Cloud Firestore
-- Vercel — Frontend deployment
-- Render — Backend deployment
 - Git and GitHub
+
+**Deployment status:** Local setup is documented. A hosted production deployment has not yet been verified.
 
 ## Architecture Overview
 
@@ -158,12 +157,6 @@ git clone https://github.com/Tousif18/memora.git
 cd memora
 ```
 
-Switch to the development branch:
-
-```powershell
-git checkout rebuild/modern-architecture
-```
-
 ### 2. Backend Setup
 
 Create a Python virtual environment:
@@ -175,7 +168,7 @@ py -3.12 -m venv .venv
 Activate it:
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 ```
 
 Install dependencies:
@@ -216,7 +209,7 @@ From the repository root:
 ```powershell
 $env:PYTHONPATH = "backend"
 
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
+.\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --app-dir backend --reload
 ```
 
 Backend endpoints:
@@ -284,7 +277,7 @@ Memora includes automated backend and frontend tests.
 Run from the repository root:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest backend/tests -v
+.\\.venv\\Scripts\\python.exe -m pytest backend/tests -v
 ```
 
 ### Frontend Tests
@@ -369,7 +362,6 @@ Contributions, suggestions, and feedback are welcome. Please ensure that changes
 ## Project Links
 
 - **GitHub Repository:** https://github.com/Tousif18/memora
-- **Development Branch:** https://github.com/Tousif18/memora/tree/rebuild/modern-architecture
 
 ---
 
