@@ -39,17 +39,41 @@ The platform focuses on five core principles:
 
 **Current limitation:** Reminders are managed within the application. External notification delivery is not currently implemented or guaranteed.
 
-## Application Screenshots
+## Application Preview
 
-The following screenshots show the current Memora interface and its implemented workflows.
+Explore the main areas of Memora through screenshots of the running application.
 
-| Overview | Personal Memories |
-|---|---|
-| ![Memora overview dashboard](docs/images/overview.webp) | ![Memora personal memory library](docs/images/memories.webp) |
+### 1. Overview Dashboard
 
-| Reminders | AI Companion |
-|---|---|
-| ![Memora reminder management](docs/images/reminders.webp) | ![Memora AI companion conversation](docs/images/ai-companion.webp) |
+The overview brings reminders and saved memories together, giving users a simple starting point for their day.
+
+<p align="center">
+  <img src="docs/images/overview.webp" alt="Memora overview dashboard" width="100%">
+</p>
+
+### 2. Personal Memory Library
+
+Users can keep meaningful details and personal notes in one place, then browse and revisit their saved memories.
+
+<p align="center">
+  <img src="docs/images/memories.webp" alt="Memora personal memory library" width="100%">
+</p>
+
+### 3. Reminder Management
+
+The reminders area helps users organise their schedule and review pending, overdue, completed, and dismissed reminders.
+
+<p align="center">
+  <img src="docs/images/reminders.webp" alt="Memora reminder management" width="100%">
+</p>
+
+### 4. AI Companion
+
+The companion supports ongoing conversations and can use relevant saved personal memories to make responses more contextual.
+
+<p align="center">
+  <img src="docs/images/ai-companion.webp" alt="Memora AI companion conversation" width="100%">
+</p>
 
 ## Technology Stack
 
