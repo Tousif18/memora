@@ -142,6 +142,23 @@ def test_get_reminder(repo):
     assert reminder.description == "After breakfast"
 
 
+def test_get_reminder_is_user_scoped(repo):
+    response = Mock()
+    response.status_code = 200
+    response.raise_for_status.return_value = None
+    response.json.return_value = firestore_document(user_id="user_b")
+    repo.session.get.return_value = response
+
+    reminder = repo.get_for_user("user_b", "reminder_1")
+
+    assert reminder is not None
+    assert reminder.user_id == "user_b"
+
+    url = repo.session.get.call_args.args[0]
+    assert "/users/user_b/reminders/reminder_1" in url
+    assert "/users/user_a/" not in url
+
+
 def test_get_missing_reminder_returns_none(repo):
     response = Mock()
     response.status_code = 404
