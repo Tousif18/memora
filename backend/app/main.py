@@ -31,6 +31,15 @@ def create_app(
 
     app_settings = settings or Settings.from_environment()
 
+    if (
+        app_settings.environment == "production"
+        and app_settings.storage_backend != "firestore"
+    ):
+        raise RuntimeError(
+            "Production environment requires Firestore storage. "
+            "In-memory storage is not permitted in production."
+        )
+
     application = FastAPI(
         title=app_settings.app_name,
         version=app_settings.api_version,
@@ -43,17 +52,9 @@ def create_app(
         repository = memory_repository
 
     elif app_settings.storage_backend == "firestore":
-        credentials_path = app_settings.google_application_credentials
-
-        if not credentials_path:
-            raise RuntimeError(
-                "Firestore storage requires "
-                "GOOGLE_APPLICATION_CREDENTIALS to be configured."
-            )
-
         repository = FirestoreMemoryRepository(
             project_id=app_settings.firebase_project_id,
-            credentials_path=credentials_path,
+            credentials_path=app_settings.google_application_credentials,
         )
 
     else:

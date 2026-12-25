@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import google.auth
 import requests
 from google.auth.transport.requests import Request
 from google.oauth2 import service_account
@@ -34,18 +35,36 @@ class FirestoreMemoryRepository(MemoryRepository):
     def __init__(
         self,
         project_id: str,
-        credentials_path: str,
+        credentials_path: str | None = None,
         timeout: float = 10.0,
     ) -> None:
         self.project_id = project_id
         self.timeout = timeout
 
-        self.credentials = (
-            service_account.Credentials.from_service_account_file(
-                credentials_path,
+        detected_project_id = None
+
+        if credentials_path:
+            self.credentials = (
+                service_account.Credentials.from_service_account_file(
+                    credentials_path,
+                    scopes=[FIRESTORE_SCOPE],
+                )
+            )
+            detected_project_id = getattr(
+                self.credentials,
+                "project_id",
+                None,
+            )
+        else:
+            self.credentials, detected_project_id = google.auth.default(
                 scopes=[FIRESTORE_SCOPE],
             )
-        )
+
+        if detected_project_id and detected_project_id != project_id:
+            raise RuntimeError(
+                "Google credentials project does not match "
+                "the configured Firebase project."
+            )
 
         self.base_url = (
             "https://firestore.googleapis.com/v1/"
@@ -53,7 +72,6 @@ class FirestoreMemoryRepository(MemoryRepository):
         )
 
         self.session = requests.Session()
-
     def _headers(self) -> dict[str, str]:
         """Generate an authorized request header."""
 
@@ -221,7 +239,6 @@ class FirestoreMemoryRepository(MemoryRepository):
         response.raise_for_status()
 
         return current
-
 
     def delete(
         self,

@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.main import create_app
-
+from app.repositories.memory_in_memory import InMemoryMemoryRepository
 
 @pytest.fixture
 def client():
@@ -207,8 +207,10 @@ def test_memory_api_rejects_development_identity_in_production():
     application = create_app(
         settings=Settings(
             environment="production",
+            storage_backend="firestore",
             allow_dev_identity=True,
-        )
+        ),
+        memory_repository=InMemoryMemoryRepository(),
     )
 
     with TestClient(application) as test_client:

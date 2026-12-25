@@ -8,6 +8,7 @@ from app.core.config import Settings
 from app.main import create_app
 from app.api.dependencies import get_reminder_service
 from app.repositories.reminder import ReminderUpdateConflictError
+from app.repositories.memory_in_memory import InMemoryMemoryRepository
 
 @pytest.fixture
 def client():
@@ -248,8 +249,10 @@ def test_reminder_api_rejects_development_identity_in_production():
     application = create_app(
         settings=Settings(
             environment="production",
+            storage_backend="firestore",
             allow_dev_identity=True,
-        )
+        ),
+        memory_repository=InMemoryMemoryRepository(),
     )
 
     with TestClient(application) as test_client:
@@ -259,7 +262,6 @@ def test_reminder_api_rejects_development_identity_in_production():
         )
 
     assert response.status_code == 401
-
 def test_update_reminder_returns_409_on_concurrent_conflict():
     class ConflictingReminderService:
         def update(self, user_id, reminder_id, changes):

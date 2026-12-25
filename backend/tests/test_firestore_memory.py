@@ -6,7 +6,10 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.repositories.firestore_memory import FirestoreMemoryRepository
+from app.repositories.firestore_memory import (
+    FIRESTORE_SCOPE,
+    FirestoreMemoryRepository,
+)
 from app.schemas.memory import MemoryCreate, MemoryUpdate
 
 
@@ -244,3 +247,127 @@ def test_user_cannot_delete_another_users_memory(repo):
 
     assert deleted is False
     repo.session.delete.assert_not_called()
+
+
+def test_constructor_loads_service_account_credentials(monkeypatch):
+    """Explicit credential paths must use the service-account loader."""
+    credentials = Mock()
+    credentials.project_id = "test-project"
+    loader = Mock(return_value=credentials)
+
+    monkeypatch.setattr(
+        "app.repositories.firestore_memory.service_account."
+        "Credentials.from_service_account_file",
+        loader,
+    )
+
+    repository = FirestoreMemoryRepository(
+        project_id="test-project",
+        credentials_path="test-service-account.json",
+    )
+
+    loader.assert_called_once_with(
+        "test-service-account.json",
+        scopes=[FIRESTORE_SCOPE],
+    )
+    assert repository.credentials is credentials
+    assert repository.project_id == "test-project"
+
+
+def test_constructor_uses_application_default_credentials(monkeypatch):
+    """Missing credential paths must use Application Default Credentials."""
+    credentials = Mock()
+    default_credentials = Mock(return_value=(credentials, "test-project"))
+
+    monkeypatch.setattr(
+        "app.repositories.firestore_memory.google.auth.default",
+        default_credentials,
+    )
+
+    repository = FirestoreMemoryRepository(
+        project_id="test-project",
+    )
+
+    default_credentials.assert_called_once_with(
+        scopes=[FIRESTORE_SCOPE],
+    )
+    assert repository.credentials is credentials
+    assert repository.project_id == "test-project"
+
+
+def test_constructor_rejects_mismatched_adc_project(monkeypatch):
+    """ADC project mismatch must prevent accidental cross-project access."""
+    credentials = Mock()
+    default_credentials = Mock(return_value=(credentials, "other-project"))
+
+    monkeypatch.setattr(
+        "app.repositories.firestore_memory.google.auth.default",
+        default_credentials,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Google credentials project does not match",
+    ):
+        FirestoreMemoryRepository(
+            project_id="test-project",
+        )
+
+
+def test_create_memory_uses_only_requested_users_collection(repo):
+    response = Mock()
+    response.raise_for_status.return_value = None
+    repo.session.patch.return_value = response
+
+    memory = repo.create(
+        "user_b",
+        MemoryCreate(
+            title="Private note",
+            content="This belongs to user B.",
+        ),
+    )
+
+    request_url = repo.session.patch.call_args.args[0]
+
+    assert memory.user_id == "user_b"
+    assert "/users/user_b/memories/" in request_url
+    assert "/users/user_a/" not in request_url
+
+
+def test_list_memories_uses_only_requested_users_collection(repo):
+    response = Mock()
+    response.raise_for_status.return_value = None
+    response.json.return_value = {"documents": []}
+    repo.session.get.return_value = response
+
+    memories = repo.list_for_user("user_b")
+
+    request_url = repo.session.get.call_args.args[0]
+
+    assert memories == []
+    assert "/users/user_b/memories" in request_url
+    assert "/users/user_a/" not in request_url
+
+
+def test_constructor_rejects_mismatched_service_account_project(
+    monkeypatch,
+):
+    credentials = Mock()
+    credentials.project_id = "other-project"
+
+    loader = Mock(return_value=credentials)
+
+    monkeypatch.setattr(
+        "app.repositories.firestore_memory.service_account."
+        "Credentials.from_service_account_file",
+        loader,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Google credentials project does not match",
+    ):
+        FirestoreMemoryRepository(
+            project_id="test-project",
+            credentials_path="test-service-account.json",
+        )

@@ -109,15 +109,19 @@ def get_chat_repository(request: Request) -> ConversationRepository:
     """Return the conversation repository configured for this application."""
     return request.app.state.chat_repository
 
-
 def get_chat_service(
     repository: Annotated[
         ConversationRepository,
         Depends(get_chat_repository),
     ],
+    memory_service: Annotated[
+        MemoryService,
+        Depends(get_memory_service),
+    ],
     request: Request,
 ) -> ChatService:
-    """Build a chat service using the configured repository and Gemini."""
+    """Build a chat service with personal memory retrieval."""
+
     gemini = request.app.state.gemini_service
 
     if gemini is None:
@@ -126,4 +130,8 @@ def get_chat_service(
             detail="AI companion is currently unavailable.",
         )
 
-    return ChatService(repository, gemini)
+    return ChatService(
+        repository=repository,
+        gemini=gemini,
+        memory_service=memory_service,
+    )
